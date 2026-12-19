@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow"><title>Für dich</title>
+<style>
+*{box-sizing:border-box}body{margin:0;min-height:100dvh;display:grid;place-items:center;padding:20px;font-family:system-ui,sans-serif;color:#1d1233;background:repeating-conic-gradient(from 0deg at 50% 45%,#ff3d7f 0 10deg,#ff5c94 10deg 20deg)}
+main{width:min(100%,400px);text-align:center}
+.card{background:#fff;border:5px solid #1d1233;border-radius:20px;padding:28px 22px;box-shadow:8px 8px 0 #1d1233}
+h1{margin:0 0 8px;font-size:30px;line-height:1.15}p{margin:0 0 18px;font-size:17px;line-height:1.45}
+label{display:block;text-align:left;font-weight:700;margin-bottom:6px}
+input,button{width:100%;font:inherit;font-size:18px;padding:14px;border:4px solid #1d1233;border-radius:12px}
+button{margin-top:12px;background:#ffe65c;color:#1d1233;font-weight:800;cursor:pointer}button:disabled{opacity:.6}
+input:focus-visible,button:focus-visible{outline:4px solid #12a5a8;outline-offset:2px}
+#msg{min-height:24px;margin:14px 0 0;font-weight:600}
+video{display:block;width:auto;max-width:100%;max-height:calc(100dvh - 40px);margin:auto;border:5px solid #1d1233;border-radius:20px;background:#000}
+[hidden]{display:none!important}
+</style></head><body><main>
+<form class="card" id="f"><h1>Geheimakte</h1><p>Nur eine Person kennt das Passwort.</p>
+<label for="p">Passwort</label><input id="p" type="password" autocomplete="off" autocapitalize="none" required>
+<button id="b">Öffnen</button><p id="msg" role="status"></p></form>
+<video id="v" controls playsinline hidden></video>
+</main><script>
+const $=i=>document.getElementById(i),say=t=>$('msg').textContent=t;let data;
+const load=()=>data||(data=fetch('film.enc').then(r=>{if(!r.ok)throw Error('load');return r.arrayBuffer()}).catch(e=>{data=null;throw Error('load')}));
+load().catch(()=>{});
+$('f').onsubmit=async e=>{e.preventDefault();$('b').disabled=true;say('Wird geladen …');
+ try{const d=await load();say('Wird geöffnet …');
+  const pw=new TextEncoder().encode($('p').value.trim().toLowerCase().normalize('NFC'));
+  const base=await crypto.subtle.importKey('raw',pw,'PBKDF2',false,['deriveKey']);
+  const key=await crypto.subtle.deriveKey({name:'PBKDF2',hash:'SHA-256',salt:d.slice(0,16),iterations:600000},base,{name:'AES-GCM',length:256},false,['decrypt']);
+  const out=await crypto.subtle.decrypt({name:'AES-GCM',iv:d.slice(16,28)},key,d.slice(28));
+  $('v').src=URL.createObjectURL(new Blob([out],{type:'video/mp4'}));$('f').hidden=true;$('v').hidden=false;$('v').play().catch(()=>{});
+ }catch(x){say(x.message=='load'?'Der Film konnte nicht geladen werden. Bitte noch einmal versuchen.':'Das Passwort stimmt nicht.')}
+ $('b').disabled=false};
+</script></body></html>
